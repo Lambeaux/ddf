@@ -164,10 +164,9 @@
         <bundle>mvn:org.apache.abdera/abdera-core/${abdera.version}</bundle>
         <bundle>mvn:org.apache.abdera/abdera-client/${abdera.version}</bundle>
         <bundle>mvn:org.apache.abdera/abdera-i18n/${abdera.version}</bundle>
-        <!-- Cannot use <bundle>mvn:org.apache.abdera/abdera-parser/${abdera.version}</bundle>
-        because of a classpath issue with OMFactory. Servicemix fixes this abdera-parser.-->
-        <bundle>mvn:org.apache.servicemix.bundles/org.apache.servicemix.bundles.abdera-parser/${abdera.osgi.version}
-        </bundle>
+        <!-- ServiceMix fixes OMFactory but marks even Abdera's Factory interface optional.
+             Require the Abdera packages so the parser can still create Atom feeds after a restart. -->
+        <bundle>wrap:mvn:org.apache.servicemix.bundles/org.apache.servicemix.bundles.abdera-parser/${abdera.osgi.version}$overwrite=merge&amp;Import-Package=org.apache.abdera.*;resolution:=mandatory;version="[1.1,2)",javax.activation;version="[1.1,2)",javax.mail.*;version="[1.4,2)",org.codehaus.stax2;version="[3.1,4)";resolution:=optional,nu.xom;resolution:=optional,*</bundle>
         <bundle>mvn:org.apache.servicemix.bundles/org.apache.servicemix.bundles.dom4j/${dom4j.bundle.version}</bundle>
         <bundle>mvn:org.apache.servicemix.bundles/org.apache.servicemix.bundles.jdom/${jdom.bundle.version}</bundle>
         <bundle>mvn:org.codice.thirdparty/commons-httpclient/3.1.0_1</bundle>

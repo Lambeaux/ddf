@@ -14,8 +14,10 @@
 package org.codice.ddf.persistence.internal;
 
 import dev.failsafe.Failsafe;
+import dev.failsafe.FailsafeException;
 import dev.failsafe.RetryPolicy;
 import java.io.IOException;
+import java.net.HttpURLConnection;
 import java.security.AccessController;
 import java.security.PrivilegedAction;
 import java.time.Duration;
@@ -25,6 +27,7 @@ import java.util.Collections;
 import java.util.Date;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Collectors;
 import org.apache.commons.collections.CollectionUtils;
@@ -59,6 +62,14 @@ public class PersistentStoreImpl implements PersistentStore {
   private final SolrClientFactory clientFactory;
 
   private final Map<String, SolrClient> solrClients = new ConcurrentHashMap<>();
+
+  // The factory starts collection creation asynchronously. A cached client alone does not
+  // mean the collection is available, even for concurrent callers using the same client.
+  private final Set<String> initializedStores = ConcurrentHashMap.newKeySet();
+
+  private static final RetryPolicy<Boolean> STARTUP_PING = pingPolicy(Duration.ofSeconds(30));
+
+  private static final RetryPolicy<Boolean> REGULAR_PING = pingPolicy(Duration.ofSeconds(5));
 
   public static final int DEFAULT_START_INDEX = 0;
 
@@ -293,27 +304,39 @@ public class PersistentStoreImpl implements PersistentStore {
   }
 
   private SolrClient getSolrClient(String storeName) throws PersistenceException {
-
-    final SolrClient solrClient = solrClients.computeIfAbsent(storeName, clientFactory::newClient);
+    SolrClient solrClient = solrClients.computeIfAbsent(storeName, clientFactory::newClient);
 
     if (solrClient == null) {
       throw new PersistenceException("Unable to create Solr client");
     }
 
-    boolean response =
-        Failsafe.with(
-                RetryPolicy.<Boolean>builder()
-                    .handleResult(false)
-                    .withMaxDuration(Duration.ofSeconds(5))
-                    .withMaxRetries(-1)
-                    .withBackoff(Duration.ofMillis(25), Duration.ofSeconds(1))
-                    .build())
-            .get(() -> "OK".equals(solrClient.ping().getResponse().get("status")));
-    if (response) {
-      return solrClient;
-    } else {
-      throw new PersistenceException("Solr client is not available");
+    RetryPolicy<Boolean> ready =
+        initializedStores.contains(storeName) ? REGULAR_PING : STARTUP_PING;
+    try {
+      if (Failsafe.with(ready)
+          .get(() -> "OK".equals(solrClient.ping().getResponse().get("status")))) {
+        initializedStores.add(storeName);
+        return solrClient;
+      }
+    } catch (FailsafeException | SolrException e) {
+      throw new PersistenceException("Solr client is not available for " + storeName, e);
     }
+    throw new PersistenceException("Solr client is not available for " + storeName);
+  }
+
+  private static RetryPolicy<Boolean> pingPolicy(Duration timeout) {
+    return RetryPolicy.<Boolean>builder()
+        .handle(SolrServerException.class, SolrException.class, IOException.class)
+        .handleResult(false)
+        .abortOn(
+            e ->
+                e instanceof SolrException
+                    && (((SolrException) e).code() == HttpURLConnection.HTTP_UNAUTHORIZED
+                        || ((SolrException) e).code() == HttpURLConnection.HTTP_FORBIDDEN))
+        .withMaxDuration(timeout)
+        .withMaxRetries(-1)
+        .withBackoff(Duration.ofMillis(25), Duration.ofSeconds(1))
+        .build();
   }
 
   private static String accessProperty(String key, String defaultValue) {

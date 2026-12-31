@@ -16,10 +16,12 @@ package org.codice.ddf.persistence.internal;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.core.Is.is;
 import static org.junit.Assert.assertThat;
+import static org.junit.Assert.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -34,6 +36,7 @@ import org.apache.solr.client.solrj.response.QueryResponse;
 import org.apache.solr.client.solrj.response.SolrPingResponse;
 import org.apache.solr.common.SolrDocument;
 import org.apache.solr.common.SolrDocumentList;
+import org.apache.solr.common.SolrException;
 import org.apache.solr.common.SolrInputDocument;
 import org.apache.solr.common.params.SolrParams;
 import org.apache.solr.common.util.NamedList;
@@ -67,6 +70,33 @@ public class PersistentStoreImplTest {
     when(solrClient.ping()).thenReturn(pingResponse);
     when(pingResponse.getResponse()).thenReturn(new NamedList<>(Map.of("status", "OK")));
     persistentStore = new PersistentStoreImpl(solrClientFactory);
+  }
+
+  @Test
+  public void waitsForNewCollectionBeforeAddingFirstAlert() throws Exception {
+    when(solrClient.ping())
+        .thenThrow(
+            new SolrException(SolrException.ErrorCode.SERVICE_UNAVAILABLE, "No healthy node"))
+        .thenReturn(pingResponse);
+    persistentStore.add("alerts", Map.of("id_txt", "first"));
+    persistentStore.add("alerts", Map.of("id_txt", "second"));
+    verify(solrClientFactory).newClient("alerts");
+    verify(solrClient, times(3)).ping();
+    verify(solrClient, times(2)).add(any(List.class), any(Integer.class));
+  }
+
+  @Test
+  public void reportsAuthorizationFailuresWithoutRetrying() throws Exception {
+    SolrException unauthorized =
+        new SolrException(SolrException.ErrorCode.UNAUTHORIZED, "Unauthorized");
+    SolrException forbidden = new SolrException(SolrException.ErrorCode.FORBIDDEN, "Forbidden");
+    when(solrClient.ping()).thenThrow(unauthorized, forbidden).thenReturn(pingResponse);
+    for (SolrException denied : List.of(unauthorized, forbidden)) {
+      PersistenceException failure =
+          assertThrows(PersistenceException.class, () -> persistentStore.get("alerts"));
+      assertThat(failure.getCause(), is(denied));
+    }
+    verify(solrClient, times(2)).ping();
   }
 
   @Test

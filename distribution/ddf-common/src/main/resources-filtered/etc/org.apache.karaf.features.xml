@@ -39,9 +39,8 @@
     <overrideBundleDependency/>
 
     <!--
-        Force every foreign Jackson bundle version (Karaf 4.4.11 specs ships 2.18.3,
-        CXF 3.6.10 cxf-jackson ships 2.21.0, pax-web 8.0.35 keycloak-adapter-core ships
-        2.21.1) to converge on DDF's pinned ${jackson.version} from
+        Force Jackson bundles from Karaf specs, CXF and Pax Web to converge on
+        DDF's pinned ${jackson.version} from
         features/utilities/feature.xml. Range [2,3) matches any Jackson 2.x.x —
         replacing the canonical version with itself is a harmless no-op.
 
@@ -75,8 +74,8 @@
                 mode="maven"/>
 
         <!--
-            Older BouncyCastle (pax-web keycloak-adapter-core pins 1.83, CXF pins 1.81) and
-            commons-text (Shiro shiro-core pins 1.8) converge on DDF's versions. The older
+            Bouncy Castle and commons-text bundles from Pax Web, CXF and Shiro
+            converge on DDF's versions. The older
             versions are not shipped (see prune-replaced-bundles in distribution/pom.xml).
             BouncyCastle starts at 1.80 so Camel's 1.74 pins are left alone.
         -->
