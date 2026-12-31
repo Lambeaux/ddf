@@ -1114,6 +1114,17 @@
         </plugins>
     </reporting>
     <profiles>
+        <!-- Exercise the new container before switching the application distributions.
+             Build with -Pkaraf-451-base -pl distribution/kernel -am clean verify. -->
+        <profile>
+            <id>karaf-451-base</id>
+            <properties>
+                <karaf.version>4.5.1</karaf.version>
+                <karaf.jaxb.version>4.0.10</karaf.jaxb.version>
+                <pax.url.version>3.0.3</pax.url.version>
+                <pax.web.version>11.1.4</pax.web.version>
+            </properties>
+        </profile>
         <profile>
             <id>staticAnalysis</id>
             <activation>

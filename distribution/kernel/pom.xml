@@ -41,6 +41,7 @@
         <distribution.file.name>ddf-${project.artifactId}-${project.version}
         </distribution.file.name>
         <pro-grade.version>1.1.3</pro-grade.version>
+        <kernel.boot.features>kernel</kernel.boot.features>
         <org.apache.aries.proxy.version>1.1.10</org.apache.aries.proxy.version>
     </properties>
     <build>
@@ -608,4 +609,53 @@
             <version>${jetty.version}</version>
         </dependency>
     </dependencies>
+    <profiles>
+        <profile>
+            <id>karaf-451-base</id>
+            <properties>
+                <org.apache.aries.proxy.version>2.0.0</org.apache.aries.proxy.version>
+                <kernel.boot.features>kernel-base</kernel.boot.features>
+            </properties>
+            <build>
+                <plugins>
+                    <plugin>
+                        <artifactId>maven-resources-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>karaf-451-startup</id>
+                                <phase>process-resources</phase>
+                                <goals><goal>copy-resources</goal></goals>
+                                <configuration>
+                                    <outputDirectory>${setup.folder}/etc</outputDirectory>
+                                    <overwrite>true</overwrite>
+                                    <resources>
+                                        <resource>
+                                            <directory>src/main/karaf-451</directory>
+                                            <filtering>true</filtering>
+                                        </resource>
+                                    </resources>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                    <plugin>
+                        <groupId>org.apache.karaf.tooling</groupId>
+                        <artifactId>karaf-maven-plugin</artifactId>
+                        <executions>
+                            <execution>
+                                <id>features-add-to-repository</id>
+                                <configuration>
+                                    <features>
+                                        <feature>kernel-base</feature>
+                                        <feature>sync-installer</feature>
+                                        <feature>bundle-replacements</feature>
+                                    </features>
+                                </configuration>
+                            </execution>
+                        </executions>
+                    </plugin>
+                </plugins>
+            </build>
+        </profile>
+    </profiles>
 </project>
