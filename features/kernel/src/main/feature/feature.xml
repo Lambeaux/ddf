@@ -22,14 +22,23 @@
 
     <feature name="kernel" version="${project.version}"
              description="Minimal set of features and dependencies commonly used.">
+        <feature version="${project.version}">kernel-base</feature>
+        <feature version="${project.version}">kernel-web</feature>
+    </feature>
+
+    <feature name="kernel-base" version="${project.version}"
+             description="DDF runtime and shell without an HTTP server.">
         <feature version="${karaf.version}">standard</feature>
         <feature version="${karaf.version}">eventadmin</feature>
         <feature version="${karaf.version}">jasypt-encryption</feature>
+        <feature prerequisite="true">wrap</feature>
+    </feature>
+
+    <feature name="kernel-web" version="${project.version}"
+             description="HTTP service, web applications and web console commands.">
         <feature version="${karaf.version}">pax-web-http-war</feature>
         <feature version="${pax.web.version}">pax-web-karaf</feature>
         <bundle>mvn:javax.servlet/javax.servlet-api/${javax.servlet-api.version}</bundle>
-        <!--Added wrap at the end so features before this can startup up while we block on the wrap feature-->
-        <feature prerequisite="true">wrap</feature>
     </feature>
 
     <feature name="sync-installer" version="${project.version}">
