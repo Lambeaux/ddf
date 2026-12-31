@@ -694,6 +694,8 @@ public abstract class AbstractIntegrationTest {
                 + File.pathSeparator
                 + "lib/endorsed/*"),
         vmOption("-Xmx6144M"),
+        // Avoid losing streamed SolrJ updates on HTTP/2 upgrade after an idle connection closes.
+        vmOption("-Dsolr.http1=true"),
         // avoid integration tests stealing focus on OS X
         vmOption("-Djava.awt.headless=true"),
         vmOption("-Dfile.encoding=UTF8"),
